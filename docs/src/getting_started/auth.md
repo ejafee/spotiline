@@ -23,8 +23,18 @@ Spotiline uses Spotify's OAuth 2.0 flow to authenticate with your account.
    - Return to your terminal - setup is done!
 
 4. **Credentials are stored securely:**
-   - Tokens saved to OS keychain (Keychain on macOS, Credential Manager on Windows, Secret Service on Linux)
-   - No passwords stored in plain text
+   - Credentials and OAuth tokens are saved and verified in your OS keychain (Keychain on macOS, Credential Manager on Windows, Secret Service on Linux)
+   - Plaintext file fallback is **disabled by default** (legacy files from `v1.1.4–v1.2.2` are automatically migrated into the OS keychain on `spotiline daemon start`)
+   - Note: Under Spotify's Development Mode rules, the app owner must hold an active Spotify Premium subscription, and apps are capped at 5 allowlisted test users
+
+## Headless / SSH Environments (Opt-In File Storage)
+
+If your server has no unlocked OS keychain (e.g., headless Linux over SSH), you can explicitly opt into restricted local file storage (`credentials.toml` and `token.json` with `0600` permissions on Unix):
+
+```bash
+export SPOTILINE_ALLOW_PLAINTEXT_STORAGE=1
+spotiline daemon start
+```
 
 ## Environment Variables (Optional)
 
@@ -42,7 +52,7 @@ If the automatic browser flow doesn't work (firewall, port conflict, headless en
 1. When prompted, the terminal shows a URL
 2. Manually copy and open it in a browser
 3. After authorizing, your browser shows "This site can't be reached" - **this is expected**
-4. Copy the **full URL** from your browser's address bar (including `http://127.0.0.1:8888/callback?code=...`)
+4. Copy the **full URL** from your browser's address bar (including `http://127.0.0.1:8888/callback?code=...&state=...`)
 5. Paste it back into the terminal
 
 ## Troubleshooting

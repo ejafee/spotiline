@@ -372,7 +372,11 @@ fn render_main(frame: &mut Frame, app: &mut App, area: Rect) {
     let title_string;
     let title = if !app.search_results.is_empty() {
         "Search Results"
-    } else if let Some(p) = app.playlist_state.selected().and_then(|i| app.playlists.get(i)) {
+    } else if let Some(p) = app
+        .playlist_state
+        .selected()
+        .and_then(|i| app.playlists.get(i))
+    {
         title_string = format!("Playlist: {}", p.name);
         title_string.as_str()
     } else {

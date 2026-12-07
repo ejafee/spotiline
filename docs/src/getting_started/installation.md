@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Spotiline is written in Rust. You need Rust 1.70 or later installed.
+Spotiline is written in Rust. You need Rust 1.88 or later installed.
 
 ### Install Rust
 
@@ -40,11 +40,12 @@ cargo build --release
 
 Download from [GitHub Releases](https://github.com/ejafee/spotiline/releases/latest):
 
-- `spotiline-x86_64-unknown-linux-gnu` (Linux x64)
-- `spotiline-aarch64-unknown-linux-gnu` (Linux ARM)
-- `spotiline-x86_64-apple-darwin` (macOS Intel)
-- `spotiline-aarch64-apple-darwin` (macOS Apple Silicon)
-- `spotiline-x86_64-pc-windows-msvc.exe` (Windows x64)
+- `spotiline-x86_64-unknown-linux-gnu.tar.gz` (Linux x64)
+- `spotiline-aarch64-unknown-linux-gnu.tar.gz` (Linux ARM64)
+- `spotiline-x86_64-apple-darwin.tar.gz` (macOS Intel)
+- `spotiline-aarch64-apple-darwin.tar.gz` (macOS Apple Silicon)
+- `spotiline-x86_64-pc-windows-msvc.zip` (Windows x64)
+- `SHA256SUMS.txt` (SHA-256 checksums for verification)
 
 ## Verify Installation
 

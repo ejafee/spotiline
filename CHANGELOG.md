@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.3] - 2026-12-07
+
+### Security
+- **Stopped logging plaintext Spotify auth headers**: Scoped the default `tracing` filter to `spotiline=info,rspotify=warn,rspotify_http=warn` (and clamped `rspotify_http=warn` on blanket `RUST_LOG` values unless explicitly targeted), preventing `rspotify_http::reqwest` from writing unredacted `Bearer` and `Basic` `Authorization` headers to daily log files.
+- **Enabled native OS keychain backends in `keyring`**: Enabled `windows-native`, `apple-native`, and pure-Rust Linux Secret Service (`async-secret-service`, `async-io`, `crypto-rust`). Previously, bare `keyring = "3.6"` silently used an in-memory mock store.
+- **Removed unconditional plaintext secret writes**: New credentials and OAuth tokens are saved and read-back verified in the OS keychain only. Legacy plaintext secrets in `credentials.toml` and `config.toml` are automatically migrated to the OS keychain on `spotiline daemon start` and removed once verified. Headless/SSH systems can explicitly opt into restricted file storage (`credentials.toml` and separate `token.json`, `0600` on Unix) via `SPOTILINE_ALLOW_PLAINTEXT_STORAGE=1`.
+- **Hardened OAuth 2.0 callback & secret prompts**: Validated the CSRF `state` parameter using constant-time comparison (for both auto-capture and manual paste), percent-decoded query parameters via `url`, failed fast on `error=access_denied`, rejected empty `code=` values, returned `404` for non-callback paths (e.g. `/favicon.ico`), added `Content-Length` headers with static XSS-safe HTML responses, masked `SPOTIFY_CLIENT_SECRET` terminal input via `rpassword`, and rejected empty credentials.
+
+### Fixed
+- **CI `rustfmt` failure**: Formatted `src/api/spotify.rs`, `src/cli/commands.rs`, and `src/tui/ui.rs`.
+- **Linux `aarch64` release build failure**: Switched `rspotify` from OpenSSL (`native-tls`) to pure-Rust `reqwest-rustls-tls` and moved the `aarch64-unknown-linux-gnu` release job to a native `ubuntu-24.04-arm` runner.
+- **Release artifact packaging**: Moved binary stripping into `[profile.release]`, packaged distinct per-target `.tar.gz` / `.zip` archives with `SHA256SUMS.txt` (fixing filename collisions), added `permissions: contents: write` and `fail-fast: false`, and updated GitHub Actions to Node-24-compatible versions with Cargo caching.
+- **Log file formatting & retention**: Disabled ANSI escape codes in log files, switched to `tracing_appender::non_blocking` with a held `WorkerGuard` flushed before exit, logged daemon initialization failures to file, and capped daily log rotation at 7 files.
+- **JSON error escaping**: Replaced hand-formatted error JSON strings with `serde_json::json!` so backslashes and newlines produce valid JSON.
+- **Config fallback path**: Fixed non-Windows config fallback using an unexpanded literal `~` path and deduplicated `get_log_dir()`.
+
+### Changed
+- Set accurate `rust-version = "1.88"` in `Cargo.toml` and updated MSRV documentation (previously listed `1.70+`).
+- Excluded `docs/`, `.github/`, `.freebuff/`, and `.gitignore` from the published `crates.io` tarball (removes ~938 KB logo asset).
+- Tracked `Cargo.lock` for reproducible binary builds (`cargo install --locked`).
+- Added `.github/workflows/docs.yml` for automated mdBook builds and GitHub Pages deployment.
+- Enhanced `spotiline daemon diagnose` to report keychain errors, environment variables, opt-in plaintext mode, and migration hints for legacy plaintext files.
+
 ## [1.2.2] - 2026-10-14
 
 ### Added
@@ -171,6 +194,13 @@ If you already set up Spotiline, update your Spotify Developer Dashboard:
 - Spotify API credentials (Client ID & Secret)
 
 [1.0.0]: https://github.com/ejafee/spotiline/releases/tag/v1.0.0
+[1.0.1]: https://github.com/ejafee/spotiline/releases/tag/v1.0.1
+[1.1.0]: https://github.com/ejafee/spotiline/releases/tag/v1.1.0
 [1.1.1]: https://github.com/ejafee/spotiline/releases/tag/v1.1.1
 [1.1.2]: https://github.com/ejafee/spotiline/releases/tag/v1.1.2
+[1.1.3]: https://github.com/ejafee/spotiline/releases/tag/v1.1.3
+[1.1.4]: https://github.com/ejafee/spotiline/releases/tag/v1.1.4
 [1.2.0]: https://github.com/ejafee/spotiline/releases/tag/v1.2.0
+[1.2.1]: https://github.com/ejafee/spotiline/releases/tag/v1.2.1
+[1.2.2]: https://github.com/ejafee/spotiline/releases/tag/v1.2.2
+[1.2.3]: https://github.com/ejafee/spotiline/releases/tag/v1.2.3

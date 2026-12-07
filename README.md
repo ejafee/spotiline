@@ -7,7 +7,7 @@
 *cuz graphical interfaces are overrated (somebody)*
 
 [![Crates.io](https://img.shields.io/crates/v/spotiline?style=flat-square&logo=rust)](https://crates.io/crates/spotiline)
-[![Rust 1.70+](https://img.shields.io/badge/rust-1.70%2B-orange?style=flat-square)](https://www.rust-lang.org)
+[![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange?style=flat-square)](https://www.rust-lang.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/ejafee/spotiline/ci.yml?branch=main&style=flat-square&logo=github)](https://github.com/ejafee/spotiline/actions)
 
@@ -73,7 +73,7 @@ You will be prompted for:
 
 Your browser opens automatically for authorization. Click "Agree" and you're done.
 
-Credentials are stored securely in your system keychain (Windows Credential Manager, macOS Keychain, Linux Secret Service).
+Credentials and OAuth tokens are stored in your system keychain (Windows Credential Manager, macOS Keychain, Linux Secret Service). On headless/SSH systems without a keychain, set `SPOTILINE_ALLOW_PLAINTEXT_STORAGE=1` to explicitly opt into restricted local file storage.
 
 ### Launch the UI
 
@@ -106,12 +106,12 @@ Full documentation available at: **[https://ejafee.github.io/spotiline](https://
 ## Requirements
 
 ### System Requirements
-- **Rust 1.70+** (for installation via cargo or building from source)
+- **Rust 1.88+** (for installation via cargo or building from source)
 - Operating System: Linux, macOS, or Windows
 
 ### Spotify Requirements
 - **Spotify Premium** account (required for playback control via Spotify Web API)
-- **Spotify Developer credentials** (Client ID and Client Secret)
+- **Spotify Developer credentials** (Client ID and Client Secret; under Spotify's Development Mode rules, the app owner must hold Premium and apps are limited to 5 allowlisted test users)
   - Create free app at: https://developer.spotify.com/dashboard
   - Set redirect URI: `http://127.0.0.1:8888/callback`
 - Active internet connection

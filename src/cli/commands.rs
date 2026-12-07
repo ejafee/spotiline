@@ -45,7 +45,12 @@ pub async fn execute(command: Commands, port: u16, json_mode: bool) -> Result<()
         Commands::Status => send_and_print(port, IPCCommand::Status, json_mode).await,
         Commands::Playlist { action } => match action {
             PlaylistAction::List { limit } => {
-                send_and_print(port, IPCCommand::Playlists { limit: Some(limit) }, json_mode).await
+                send_and_print(
+                    port,
+                    IPCCommand::Playlists { limit: Some(limit) },
+                    json_mode,
+                )
+                .await
             }
             PlaylistAction::Tracks { playlist, limit } => {
                 send_and_print(
@@ -72,7 +77,7 @@ async fn send_and_print(port: u16, cmd: IPCCommand, json_mode: bool) -> Result<(
         Ok(crate::daemon::state::IPCResponse::Error(err)) => {
             let user_msg = friendly_error(&err);
             if json_mode {
-                println!(r#"{{"error":"{}"}}"#, user_msg.replace('"', "\\\""));
+                println!("{}", serde_json::json!({ "error": user_msg }));
             } else {
                 eprintln!("✗ Error: {}", user_msg);
             }
@@ -191,7 +196,7 @@ fn print_response(response: crate::daemon::state::IPCResponse, json_mode: bool) 
         }
         IPCResponse::Error(err) => {
             if json_mode {
-                println!(r#"{{"error":"{}"}}"#, err.replace('"', "\\\""));
+                println!("{}", serde_json::json!({ "error": err }));
             } else {
                 eprintln!("✗ Error: {}", err);
             }
@@ -322,7 +327,7 @@ async fn start_daemon(port: u16) -> Result<()> {
             println!("   Error: {}", e);
             println!(
                 "   Hint: Run 'spotiline daemon status' for details or check logs in {:?}",
-                get_log_dir().unwrap_or_default()
+                crate::logging::get_log_dir().unwrap_or_default()
             );
             if pid != 0 {
                 let _ = std::fs::remove_file(&pid_path);
@@ -390,7 +395,7 @@ async fn daemon_status(port: u16) -> Result<()> {
             println!("Port: {}", port);
 
             // Show log location
-            if let Ok(log_dir) = get_log_dir() {
+            if let Ok(log_dir) = crate::logging::get_log_dir() {
                 let log_file = std::fs::read_dir(&log_dir)
                     .ok()
                     .and_then(|entries| {
@@ -424,67 +429,114 @@ async fn daemon_status(port: u16) -> Result<()> {
 async fn daemon_diagnose(port: u16) -> Result<()> {
     println!("=== Spotiline Diagnostic Report ===\n");
 
+    println!(
+        "Plaintext file fallback ({}): {}\n",
+        crate::config::ALLOW_PLAINTEXT_STORAGE_ENV,
+        if crate::config::allow_plaintext_storage() {
+            "ENABLED (opt-in)"
+        } else {
+            "disabled (keychain required)"
+        }
+    );
+
     println!("1. Checking credentials in storage...");
     let file_creds = crate::config::load_credentials();
+    let mut legacy_plaintext_found = false;
 
     for key in ["SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET"] {
         let mut found = false;
 
-        // Check keyring
-        if let Ok(entry) = keyring::Entry::new("spotiline", key) {
-            if let Ok(val) = entry.get_password() {
-                if !val.is_empty() {
-                    println!("   ✓ {} found in Keyring (length: {})", key, val.len());
-                    found = true;
-                }
+        if let Ok(val) = std::env::var(key) {
+            if !val.trim().is_empty() {
+                println!(
+                    "   ✓ {} found in Environment (length: {})",
+                    key,
+                    val.trim().len()
+                );
+                found = true;
             }
         }
 
-        // Check file fallback
+        match crate::api::load_keyring_secret(key) {
+            Ok(Some(val)) => {
+                println!(
+                    "   ✓ {} found in System Keychain (length: {})",
+                    key,
+                    val.len()
+                );
+                found = true;
+            }
+            Ok(None) => {}
+            Err(e) => {
+                println!("   ! {} keychain error: {}", key, e);
+            }
+        }
+
         let file_val = if key == "SPOTIFY_CLIENT_ID" {
             file_creds.client_id.clone()
         } else {
             file_creds.client_secret.clone()
         };
 
-        if let Some(val) = file_val {
-            if !val.is_empty() {
-                println!("   ✓ {} found in Config File (length: {})", key, val.len());
-                found = true;
-            }
+        if let Some(val) = file_val
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+        {
+            println!(
+                "   ⚠️  {} found in plaintext credentials.toml (length: {})",
+                key,
+                val.len()
+            );
+            found = true;
+            legacy_plaintext_found = true;
         }
 
         if !found {
-            println!("   ✗ {} not found in Keyring or Config File", key);
+            println!("   ✗ {} not found in Environment, Keychain, or File", key);
         }
     }
 
     println!("\n2. Checking authentication token...");
     let mut token_found = false;
 
-    // Check keyring
-    if let Ok(entry) = keyring::Entry::new("spotiline", "spotify_token") {
-        if let Ok(token_str) = entry.get_password() {
-            if !token_str.is_empty() {
-                println!("   ✓ Token found in Keyring (length: {})", token_str.len());
-                token_found = true;
-            }
-        }
-    }
-
-    // Check config file fallback
-    if let Some(token_str) = crate::config::load_token_from_config() {
-        if !token_str.is_empty() {
+    match crate::api::load_keyring_secret("spotify_token") {
+        Ok(Some(token_str)) => {
             println!(
-                "   ✓ Token found in Config File (length: {})",
+                "   ✓ Token found in System Keychain (length: {})",
                 token_str.len()
             );
             token_found = true;
         }
+        Ok(None) => {}
+        Err(e) => {
+            println!("   ! Token keychain error: {}", e);
+        }
+    }
+
+    if let Some(token_str) = crate::config::load_token_from_file() {
+        println!(
+            "   ⚠️  Token found in plaintext token.json (length: {})",
+            token_str.len()
+        );
+        token_found = true;
+        legacy_plaintext_found = true;
+    }
+
+    if let Some(token_str) = crate::config::load_legacy_token_from_config() {
+        println!(
+            "   ⚠️  Legacy token found in plaintext config.toml (length: {})",
+            token_str.len()
+        );
+        token_found = true;
+        legacy_plaintext_found = true;
     }
 
     if !token_found {
-        println!("   ✗ Token not found in Keyring or Config File");
+        println!("   ✗ Token not found in System Keychain or File");
+    }
+
+    if legacy_plaintext_found && !crate::config::allow_plaintext_storage() {
+        println!("\n   Hint: Run 'spotiline daemon start' to auto-migrate plaintext secrets into your OS keychain.");
     }
 
     println!("\n3. Checking daemon status...");
@@ -492,26 +544,6 @@ async fn daemon_diagnose(port: u16) -> Result<()> {
 
     println!("\n=== End of Diagnostic Report ===");
     Ok(())
-}
-
-fn get_log_dir() -> Result<std::path::PathBuf> {
-    let log_dir = if cfg!(target_os = "windows") {
-        dirs::data_local_dir()
-            .ok_or_else(|| anyhow::anyhow!("Cannot find local data dir"))?
-            .join("spotiline")
-            .join("logs")
-    } else if cfg!(target_os = "macos") {
-        dirs::home_dir()
-            .ok_or_else(|| anyhow::anyhow!("Cannot find home dir"))?
-            .join("Library")
-            .join("Logs")
-            .join("spotiline")
-    } else {
-        dirs::data_local_dir()
-            .ok_or_else(|| anyhow::anyhow!("Cannot find local data dir"))?
-            .join("spotiline")
-    };
-    Ok(log_dir)
 }
 
 fn get_pid_path() -> Result<std::path::PathBuf> {
@@ -573,9 +605,8 @@ mod tests {
         }
 
         // spotiline playlist tracks "duar"
-        let cli =
-            Cli::try_parse_from(["spotiline", "playlist", "tracks", "duar", "--limit", "20"])
-                .unwrap();
+        let cli = Cli::try_parse_from(["spotiline", "playlist", "tracks", "duar", "--limit", "20"])
+            .unwrap();
         match cli.command {
             Some(Commands::Playlist {
                 action: PlaylistAction::Tracks { playlist, limit },

@@ -16,14 +16,25 @@ async fn main() -> Result<()> {
 
     if args.len() >= 3 && args[1] == "--daemon-mode" {
         let port: u16 = args[2].parse().unwrap_or(config::DEFAULT_PORT);
-        let _ = logging::init_logging();
-        let mut daemon = daemon::Daemon::new(port).await?;
-        daemon.run().await?;
+        let _log_guard = logging::init_logging().ok();
+        let mut daemon = match daemon::Daemon::new(port).await {
+            Ok(d) => d,
+            Err(e) => {
+                error!("Daemon initialization failed: {}", e);
+                drop(_log_guard);
+                return Err(e);
+            }
+        };
+        if let Err(e) = daemon.run().await {
+            error!("Daemon terminated with error: {}", e);
+            drop(_log_guard);
+            return Err(e);
+        }
         return Ok(());
     }
 
     let config = config::load_config();
-    let _ = logging::init_logging();
+    let _log_guard = logging::init_logging().ok();
 
     let cli = Cli::parse();
 
@@ -32,6 +43,7 @@ async fn main() -> Result<()> {
             if let Err(e) = tui::run_tui(config.port).await {
                 error!("TUI failed: {}", e);
                 eprintln!("Error: {}", e);
+                drop(_log_guard);
                 std::process::exit(1);
             }
         }
@@ -40,10 +52,11 @@ async fn main() -> Result<()> {
             if let Err(e) = cli::handle_cli_command(cmd, config.port, json_mode).await {
                 error!("CLI command failed: {}", e);
                 if json_mode {
-                    println!(r#"{{"error":"{}"}}"#, e.to_string().replace('"', "\\\""));
+                    println!("{}", serde_json::json!({ "error": e.to_string() }));
                 } else {
                     eprintln!("Error: {}", e);
                 }
+                drop(_log_guard);
                 std::process::exit(1);
             }
         }

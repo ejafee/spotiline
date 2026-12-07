@@ -16,7 +16,7 @@ Graphical interfaces consume system resources and can't be easily scripted or co
 - Spotify Premium account (required for playback control via Spotify Web API)
 - Active internet connection
 - At least one active Spotify device (official app, mobile, or speaker)
-- Rust 1.70+ (for building from source or installing via cargo)
+- Rust 1.88+ (for building from source or installing via cargo)
 
 ## Quick Links
 
